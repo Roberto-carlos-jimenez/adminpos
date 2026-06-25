@@ -1,3 +1,4 @@
+import {Link} from "react-router-dom";
 import "../styles/sidebar.css";
 
 function Sidebar() {
@@ -10,8 +11,8 @@ function Sidebar() {
             </div>
 
             <nav className="sidebar-menu">
-                <a href="#">Dashboard</a>
-                <a href="#">Productos</a>
+                <Link to="/">Dashboard</Link>
+                <Link to="/productos">Productos</Link>
                 <a href="#">Inventario</a>
                 <a href="#">Punto de Venta</a>
                 <a href="#">Historial</a>

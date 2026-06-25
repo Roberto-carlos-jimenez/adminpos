@@ -1,9 +1,7 @@
-import Products from "./pages/Products";
+import AppRouter from "./routes/AppRouter";
 
 function App() {
-    return (
-        <Products />
-    );
+    return < AppRouter />;
 }
 
 export default App;

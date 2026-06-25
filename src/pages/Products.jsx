@@ -1,18 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Sidebar from "../components/Sidebar";
+import { createProduct, getProducts, updateProduct, deleteProduct } from "../services/productService";
 import "../styles/products.css";
+import toast from "react-hot-toast";
 
 function Products() {
-    const [products, setProducts] = useState([
-        {
-            id: 1,
-            code: "P001",
-            name: "Producto de prueba",
-            category: "General",
-            price: 120,
-            stock: 10,
-        },
-    ]);
+    const [products, setProducts] = useState([]);
 
     const [formData, setFormData] = useState({
         code: "",
@@ -21,9 +14,18 @@ function Products() {
         price: "",
         stock: "",
     });
-    const [editingId, setEditingId] = useState(null);
 
+    const [editingId, setEditingId] = useState(null);
     const [error, setError] = useState("");
+
+    const loadProducts = async () => {
+        const productsData = await getProducts();
+        setProducts(productsData);
+    };
+
+    useEffect(() => {
+        loadProducts();
+    }, []);
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -34,108 +36,116 @@ function Products() {
         });
     };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    setError("");
+    const resetForm = () => {
+        setFormData({
+            code: "",
+            name: "",
+            category: "",
+            price: "",
+            stock: "",
+        });
+    };
 
-    if (
-    !formData.code.trim() ||
-    !formData.name.trim() ||
-    !formData.category.trim()
-    ) {
-    setError("Todos los campos son obligatorios.");
-    return;
-    }
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setError("");
 
-    if (Number(formData.price) <= 0) {
-    setError("El precio debe ser mayor a 0.");
-    return;
-    }
+        if (
+            !formData.code.trim() ||
+            !formData.name.trim() ||
+            !formData.category.trim()
+        ) {
+            setError("Todos los campos son obligatorios.");
+            return;
+        }
 
-    if (Number(formData.stock) < 0) {
-    setError("El stock no puede ser negativo.");
-    return;
-    }
-    const codeExists = products.some(
-    (product) =>
-        product.code === formData.code &&
-        product.id !== editingId
-    );
+        if (Number(formData.price) <= 0) {
+            setError("El precio debe ser mayor a 0.");
+            return;
+        }
 
-    if (codeExists) {
-    setError("Ya existe un producto con ese código.");
-    return;
-    }
+        if (Number(formData.stock) < 0) {
+            setError("El stock no puede ser negativo.");
+            return;
+        }
 
-
-    if (editingId) {
-        const updatedProducts = products.map((product) =>
-            product.id === editingId
-                ? {
-                    ...product,
-                    code: formData.code,
-                    name: formData.name,
-                    category: formData.category,
-                    price: Number(formData.price),
-                    stock: Number(formData.stock),
-                }
-                : product
+        const codeExists = products.some(
+            (product) =>
+                product.code === formData.code &&
+                product.id !== editingId
         );
 
-        setProducts(updatedProducts);
-        setEditingId(null);
-    } else {
-        const newProduct = {
-            id: Date.now(),
-            code: formData.code,
-            name: formData.name,
-            category: formData.category,
-            price: Number(formData.price),
-            stock: Number(formData.stock),
-        };
+        if (codeExists) {
+            setError("Ya existe un producto con ese código.");
+            return;
+        }
 
-        setProducts([...products, newProduct]);
-    }
+        if (editingId) {
+           const productToUpdate = {
+    code: formData.code,
+    name: formData.name,
+    category: formData.category,
+    price: Number(formData.price),
+    stock: Number(formData.stock),
+};
 
-    setFormData({
-        code: "",
-        name: "",
-        category: "",
-        price: "",
-        stock: "",
-    });
+const updatedProduct = await updateProduct(editingId, productToUpdate);
+
+const updatedProducts = products.map((product) =>
+    product.id === editingId ? updatedProduct : product
+);
+
+setProducts(updatedProducts);
+setEditingId(null);
+toast.success("Producto actualizado correctamente");
+        } else {
+            const newProduct = {
+                code: formData.code,
+                name: formData.name,
+                category: formData.category,
+                price: Number(formData.price),
+                stock: Number(formData.stock),
+            };
+
+            const createdProduct = await createProduct(newProduct);
+
+            setProducts([...products, createdProduct]);
+            toast.success("Producto agregado correctamente.");
+        }
+
+        resetForm();
     };
-    const handleDelete = (id) => {
-    const confirmDelete = confirm("¿Deseas eliminar este producto?");
 
-    if (confirmDelete) {
+    const handleDelete = async (id) => {
+        const confirmDelete = confirm("¿Deseas eliminar este producto?");
+
+        if (!confirmDelete) return;
+
+        await deleteProduct(id);
+
         const filteredProducts = products.filter((product) => product.id !== id);
         setProducts(filteredProducts);
-        }
+
+        toast.success("Producto eliminado correctamente");
     };
+
     const handleEdit = (product) => {
-    setEditingId(product.id);
+        setEditingId(product.id);
 
-    setFormData({
-        code: product.code,
-        name: product.name,
-        category: product.category,
-        price: product.price,
-        stock: product.stock,
-    });
-};
-const handleCancelEdit = () => {
-    setEditingId(null);
-    setError("");
+        setFormData({
+            code: product.code,
+            name: product.name,
+            category: product.category,
+            price: product.price,
+            stock: product.stock,
+        });
+    };
 
-    setFormData({
-        code: "",
-        name: "",
-        category: "",
-        price: "",
-        stock: "",
-    });
-};
+    const handleCancelEdit = () => {
+        setEditingId(null);
+        setError("");
+        resetForm();
+    };
 
     return (
         <div className="dashboard-layout">
@@ -196,22 +206,25 @@ const handleCancelEdit = () => {
                     />
 
                     <button type="submit">
-                       {editingId ? "Actualizar producto" : "Agregar producto"}
+                        {editingId ? "Actualizar producto" : "Agregar producto"}
                     </button>
+
                     {editingId && (
-    <button
-        type="button"
-        className="cancel-btn"
-        onClick={handleCancelEdit}
-    >
-        Cancelar
-    </button>
-)}
+                        <button
+                            type="button"
+                            className="cancel-btn"
+                            onClick={handleCancelEdit}
+                        >
+                            Cancelar
+                        </button>
+                    )}
                 </form>
-                    {error && ( <div className="error-message">
-                    {error}
+
+                {error && (
+                    <div className="error-message">
+                        {error}
                     </div>
-)}
+                )}
 
                 <div className="products-table-container">
                     <table className="products-table">
@@ -235,11 +248,18 @@ const handleCancelEdit = () => {
                                     <td>${product.price}</td>
                                     <td>{product.stock}</td>
                                     <td>
-                                        <button className="edit-btn" onClick={() => handleEdit(product)} >
-                                        Editar
+                                        <button
+                                            className="edit-btn"
+                                            onClick={() => handleEdit(product)}
+                                        >
+                                            Editar
                                         </button>
-                                        <button className="delete-btn" onClick={() => handleDelete(product.id)}>
-                                        Eliminar
+
+                                        <button
+                                            className="delete-btn"
+                                            onClick={() => handleDelete(product.id)}
+                                        >
+                                            Eliminar
                                         </button>
                                     </td>
                                 </tr>
